@@ -452,8 +452,8 @@ if [[ ! "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]]; then
     exit 1
 fi
 echo "TLS certificate:"
-echo "  1) Use an existing certificate and private key"
-echo "  2) Create a new self-signed certificate locally"
+echo "  1) Use an existing certificate and private key (recommended for servers)"
+echo "  2) Create a self-signed certificate locally (testing/private use)"
 if [[ -f "$tls_dir/certificate.pem" && -r "$tls_dir/certificate.pem" &&
       -f "$tls_dir/private-key.pem" && -r "$tls_dir/private-key.pem" ]]; then
     echo "  3) Reuse the existing People Directory self-signed certificate"

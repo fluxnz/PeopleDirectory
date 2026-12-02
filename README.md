@@ -69,6 +69,16 @@ OpenSSL if needed, enables its required modules, and installs the directory at
 `https://hostname/people/`. It does not configure DNS or a firewall; allow
 inbound port 80 for HTTP redirects and port 443 for HTTPS.
 
+For a real Ubuntu server, use a DNS hostname that resolves to the server and a
+certificate trusted by the intended users' browsers. Choose **Use an existing
+certificate and private key** and provide the issued certificate/full chain
+and key; for Certbot, these are commonly
+`/etc/letsencrypt/live/<hostname>/fullchain.pem` and
+`/etc/letsencrypt/live/<hostname>/privkey.pem`. The installer does not obtain or
+renew public certificates, so arrange certificate renewal separately and make
+sure Apache reloads after renewal. Reserve the self-signed option and
+`localhost` for testing or controlled private use.
+
 Admin passwords are hashed by Apache's `htpasswd` utility, not stored as
 plaintext. The password file is `/etc/apache2/people-directory.htpasswd`,
 outside the web root; the installer sets it to owner `root`, group `www-data`,
@@ -86,9 +96,8 @@ expose the admin paths over plain HTTP. The credential file is separate from
 the public directory JSON and is not included in application updates.
 
 For testing on Ubuntu under WSL, `localhost` with a self-signed certificate can
-be accessed from Windows at `https://localhost/people/`. Apache normally
-listens on all interfaces, so check the network and firewall configuration
-before treating this as a private local-only installation.
+be accessed from Windows at `https://localhost/people/`. This is a local test
+setup, not the recommended configuration for an internet-facing server.
 
 The self-signed option creates a certificate for the entered hostname (or IPv4
 address) valid for 365 days, and configures Apache to use it. It stores the
