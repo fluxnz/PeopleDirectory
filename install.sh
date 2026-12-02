@@ -106,6 +106,182 @@ set_admin_password() {
     chmod 640 "$password_file"
 }
 
+read_site_value() {
+    awk -v directive="$1" '
+        $1 == "<VirtualHost" && $2 == "*:443>" { in_https = 1; next }
+        in_https && $1 == "</VirtualHost>" { in_https = 0; next }
+        in_https && tolower($1) == tolower(directive) {
+            count++
+            value = $0
+            sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/, "", value)
+            sub(/[[:space:]]+$/, "", value)
+            if (value ~ /^"[^"]*"$/) value = substr(value, 2, length(value) - 2)
+        }
+        END {
+            if (count != 1) exit 1
+            print value
+        }
+    ' "$site"
+}
+
+validate_tls_paths() {
+    local path
+    for path in "$@"; do
+        if [[ ! "$path" =~ ^/[a-zA-Z0-9._/-]+$ || ! -f "$path" || ! -r "$path" ]]; then
+            echo "Certificate and key must be readable files with absolute paths (letters, digits, dot, underscore, hyphen and slash only)." >&2
+            return 1
+        fi
+    done
+}
+
+validate_certificate_pair() {
+    local certificate=$1 private_key=$2 hostname=$3 certificate_public_key private_public_key
+    if ! command -v openssl >/dev/null; then
+        echo "OpenSSL is required to validate certificates; install openssl and retry." >&2
+        return 1
+    fi
+    if ! openssl x509 -in "$certificate" -noout >/dev/null 2>&1; then
+        echo "The certificate file is not a readable X.509 certificate." >&2
+        return 1
+    fi
+    if ! openssl x509 -in "$certificate" -noout -checkend 0 >/dev/null 2>&1; then
+        echo "The certificate has expired." >&2
+        return 1
+    fi
+    if [[ "$hostname" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        if ! openssl x509 -in "$certificate" -noout -checkip "$hostname" >/dev/null 2>&1; then
+            echo "The certificate does not match the site's IP address ($hostname)." >&2
+            return 1
+        fi
+    elif ! openssl x509 -in "$certificate" -noout -checkhost "$hostname" >/dev/null 2>&1; then
+        echo "The certificate does not match the site's hostname ($hostname)." >&2
+        return 1
+    fi
+    if ! certificate_public_key=$(openssl x509 -in "$certificate" -pubkey -noout 2>/dev/null |
+        openssl pkey -pubin -outform DER 2>/dev/null | sha256sum | awk '{print $1}'); then
+        echo "Could not read the public key from the certificate." >&2
+        return 1
+    fi
+    if ! private_public_key=$(openssl pkey -in "$private_key" -passin pass: -pubout -outform DER 2>/dev/null |
+        sha256sum | awk '{print $1}'); then
+        echo "Could not read the private key without a passphrase; Apache needs an unencrypted key." >&2
+        return 1
+    fi
+    if [[ -z "$certificate_public_key" || "$certificate_public_key" != "$private_public_key" ]]; then
+        echo "The certificate and private key do not match." >&2
+        return 1
+    fi
+}
+
+restore_certificate_config() {
+    local backup=$1
+    if ! cp -p -- "$backup" "$site"; then
+        echo "Could not restore the previous Apache configuration. Backup: $backup" >&2
+        return 1
+    fi
+    if apache2ctl configtest && systemctl reload apache2; then
+        rm -f -- "$backup"
+        echo "The previous certificate configuration was restored." >&2
+    else
+        echo "Could not reload the previous configuration. Backup: $backup" >&2
+        return 1
+    fi
+}
+
+replace_certificate_paths() {
+    local certificate=$1 private_key=$2 hostname backup site_temp
+    if [[ -L "$site" || ! -f "$site" ]]; then
+        echo "People Directory Apache configuration not found or is not a regular file: $site" >&2
+        return 1
+    fi
+    if [[ ! -L "$enabled_site" || "$(readlink "$enabled_site")" != "../sites-available/people-directory.conf" ]]; then
+        echo "People Directory's expected Apache site is not enabled; no changes made." >&2
+        return 1
+    fi
+    if ! systemctl is-active --quiet apache2; then
+        echo "Apache is not running; start Apache before managing its certificate." >&2
+        return 1
+    fi
+    if ! hostname=$(read_site_value ServerName); then
+        echo "Could not read exactly one ServerName from the HTTPS virtual host." >&2
+        return 1
+    fi
+    if ! validate_tls_paths "$certificate" "$private_key"; then return 1; fi
+    if ! validate_certificate_pair "$certificate" "$private_key" "$hostname"; then return 1; fi
+    if ! read_site_value SSLCertificateFile >/dev/null ||
+       ! read_site_value SSLCertificateKeyFile >/dev/null; then
+        echo "Could not find exactly one certificate and key directive in the HTTPS virtual host." >&2
+        return 1
+    fi
+
+    backup=$(mktemp /etc/apache2/sites-available/.people-directory.cert-backup.XXXXXXXX)
+    if ! cp -p -- "$site" "$backup"; then
+        rm -f -- "$backup"
+        echo "Could not back up the current Apache site configuration." >&2
+        return 1
+    fi
+    site_temp=$(mktemp /etc/apache2/sites-available/.people-directory.cert-update.XXXXXXXX)
+    if ! sed -E \
+        -e "s|^[[:space:]]*SSLCertificateFile[[:space:]].*|    SSLCertificateFile \"$certificate\"|" \
+        -e "s|^[[:space:]]*SSLCertificateKeyFile[[:space:]].*|    SSLCertificateKeyFile \"$private_key\"|" \
+        "$site" > "$site_temp"; then
+        rm -f -- "$backup" "$site_temp"
+        echo "Could not prepare the new Apache certificate configuration." >&2
+        return 1
+    fi
+    if ! chown --reference="$site" "$site_temp" || ! chmod --reference="$site" "$site_temp"; then
+        rm -f -- "$backup" "$site_temp"
+        echo "Could not preserve the Apache configuration file permissions." >&2
+        return 1
+    fi
+    if ! mv -f -- "$site_temp" "$site"; then
+        rm -f -- "$backup" "$site_temp"
+        echo "Could not install the new Apache certificate configuration." >&2
+        return 1
+    fi
+
+    if ! apache2ctl configtest; then
+        echo "Apache rejected the new certificate configuration." >&2
+        restore_certificate_config "$backup" || true
+        return 1
+    fi
+    if ! systemctl reload apache2; then
+        echo "Apache could not reload with the new certificate configuration." >&2
+        restore_certificate_config "$backup" || true
+        return 1
+    fi
+    rm -f -- "$backup"
+    echo "Certificate configuration updated for $hostname."
+}
+
+manage_certificates() {
+    local choice certificate private_key
+    echo "Manage certificates"
+    echo "  1. Update certificate"
+    echo "  2. Revert to the installer-generated self-signed certificate"
+    echo "  3. Cancel"
+    read -r -p "Choice: " choice
+    case "$choice" in
+        1)
+            read -r -p "Absolute path to TLS certificate / full chain: " certificate
+            read -r -p "Absolute path to unencrypted TLS private key: " private_key
+            replace_certificate_paths "$certificate" "$private_key"
+            ;;
+        2)
+            certificate=$tls_dir/certificate.pem
+            private_key=$tls_dir/private-key.pem
+            if ! validate_tls_paths "$certificate" "$private_key"; then
+                echo "The installer-generated self-signed certificate is unavailable." >&2
+                return 1
+            fi
+            echo "Reverting may cause browser trust warnings unless this certificate is trusted."
+            replace_certificate_paths "$certificate" "$private_key"
+            ;;
+        3) echo "Cancelled." ;;
+        *) echo "Invalid certificate management choice." >&2; return 1 ;;
+    esac
+}
+
 echo "People Directory"
 echo "  1. Install / update PeopleDirectory"
 echo "  2. Backup existing user data"
@@ -113,6 +289,7 @@ echo "  3. Restore backup user data"
 echo "  4. Wipe existing user data"
 echo "  5. Reset admin password"
 echo "  6. Uninstall"
+echo "  7. Manage certificates"
 read -r -p "Choice: " action
 case "$action" in
     1) ;;
@@ -168,6 +345,7 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         exit 0
         ;;
     5) set_admin_password; echo "Administrator password updated."; exit 0 ;;
+    7) manage_certificates; exit 0 ;;
     6)
         echo "This removes the People Directory Apache site and application files, not Apache itself."
         echo "Data, backups, administrator credentials and generated TLS files can be kept or deleted."
@@ -248,21 +426,7 @@ if [[ -e "$site" || -L "$enabled_site" ]]; then
     fi
 fi
 
-read_site_value() {
-    awk -v directive="$1" '
-        tolower($1) == tolower(directive) {
-            count++
-            value = $0
-            sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/, "", value)
-            sub(/[[:space:]]+$/, "", value)
-            if (value ~ /^"[^"]*"$/) value = substr(value, 2, length(value) - 2)
-        }
-        END {
-            if (count != 1) exit 1
-            print value
-        }
-    ' "$site"
-}
+
 
 automatic_update=false
 certificate_choice=1
@@ -300,12 +464,7 @@ case "$certificate_choice" in
     1)
         read -r -p "Absolute path to TLS certificate / full chain: " certificate
         read -r -p "Absolute path to TLS private key: " private_key
-        for path in "$certificate" "$private_key"; do
-            if [[ ! "$path" =~ ^/[a-zA-Z0-9._/-]+$ || ! -f "$path" || ! -r "$path" ]]; then
-                echo "Certificate and key must be readable files with absolute paths (letters, digits, dot, underscore, hyphen and slash only)." >&2
-                exit 1
-            fi
-        done
+        validate_tls_paths "$certificate" "$private_key"
         ;;
     2)
         certificate=$tls_dir/certificate.pem
@@ -386,10 +545,7 @@ if [[ "$automatic_update" == false ]]; then
 fi
 
 missing=()
-packages=(apache2 apache2-utils)
-if [[ "$certificate_choice" == 2 ]]; then
-    packages+=(openssl)
-fi
+packages=(apache2 apache2-utils openssl)
 for package in "${packages[@]}"; do
     if ! dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
         missing+=("$package")

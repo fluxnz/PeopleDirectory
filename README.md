@@ -51,10 +51,11 @@ cd PeopleDirectory
 sudo bash install.sh
 ```
 
-The menu offers install/update, backup, restore, wipe, password reset and
-uninstall. First install sets an administrator password; an update offers to
-reset or add one. The separate password action also adds or updates an account.
-Keep `install.sh` in Unix (LF) line-ending format; Windows CRLF line endings
+The menu offers install/update, backup, restore, wipe, password reset,
+certificate management and uninstall. First install sets an administrator
+password; an update offers to reset or add one. The separate password action
+also adds or updates an account. Keep `install.sh` in Unix (LF) line-ending
+format; Windows CRLF line endings
 prevent Bash from running it. If needed, convert it in Ubuntu with
 `sed -i 's/\r$//' install.sh`.
 
@@ -63,8 +64,8 @@ to the selected hostname on HTTP are permanently redirected to HTTPS. It prompts
 for a hostname, an existing TLS certificate/full chain and private key, a new
 self-signed certificate, or the previously generated People Directory
 certificate. For a new password file, it also prompts for an admin username and
-password. Arrange for DNS to point to the server. It installs Apache if needed,
-enables its required modules, and installs the directory at
+password. Arrange for DNS to point to the server. It installs Apache and
+OpenSSL if needed, enables its required modules, and installs the directory at
 `https://hostname/people/`. It does not configure DNS or a firewall; allow
 inbound port 80 for HTTP redirects and port 443 for HTTPS.
 
@@ -83,9 +84,23 @@ admin credentials; a browser warning means the server's identity is not
 verified. The private key must remain secret. Monitor the expiration date and
 replace the certificate before it expires.
 
-To replace either type of certificate later, update `SSLCertificateFile` and
-`SSLCertificateKeyFile` in `/etc/apache2/sites-available/people-directory.conf`
-to point to the new certificate/full chain and private key, then run:
+For an installer-managed site, run `sudo bash install.sh` and choose **7. Manage
+certificates**. **Update certificate** asks for absolute paths to a certificate
+or full chain and its matching, unencrypted private key. Paths may contain only
+letters, digits, dot, underscore, hyphen and slash. The script checks the
+certificate is unexpired, matches the site's hostname, and matches the private
+key before changing Apache. It tests the configuration and reloads Apache; if
+either fails, it restores the prior configuration. The certificate files are
+not copied, so Apache must be able to read them.
+
+**Revert to the installer-generated self-signed certificate** uses
+`/etc/apache2/people-directory-tls/certificate.pem` and
+`/etc/apache2/people-directory-tls/private-key.pem`. These files must still
+exist. Clients may show a trust warning unless this certificate is trusted.
+
+For manual installations, update `SSLCertificateFile` and
+`SSLCertificateKeyFile` in the Apache virtual host to point to the new
+certificate/full chain and private key, then run:
 
 ```sh
 sudo apache2ctl configtest && sudo systemctl reload apache2
