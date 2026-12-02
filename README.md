@@ -18,6 +18,10 @@ Side-by-side previews show the regular and inverted logo, and an admin can
 choose whether to invert it in dark mode. Existing directories default to
 inverting, as before. The browser tab title, logo and inversion choice are stored in
 the same data file as the people.
+A **Site links** section in admin lets administrators add, edit and delete
+named HTTP or HTTPS links. Links open in a new tab above the directory controls;
+new links appear to the left of existing ones. They are stored in the same data
+file and included in backups.
 A sample person is included.
 The tracked `data/directory.json` is sample data required by the installer.
 Do not replace it with a live directory or commit real user information;

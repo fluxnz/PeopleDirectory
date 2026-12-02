@@ -48,6 +48,24 @@
         <div class="wide"><button id="save-settings" type="submit" disabled>Save page settings</button></div>
       </form>
     </details>
+    <section class="admin-card" aria-labelledby="links-heading">
+      <h2 id="links-heading">Site links</h2>
+      <p class="section-description">Add links above the directory controls. New links appear to the left of existing links.</p>
+      <div class="table-wrap">
+        <table class="site-links-table">
+          <thead><tr><th>Name</th><th>URL</th><th>Actions</th></tr></thead>
+          <tbody id="site-links-list"></tbody>
+        </table>
+      </div>
+      <form id="link-form">
+        <label>Name <input id="link-name" required maxlength="200" disabled></label>
+        <label>URL <input id="link-url" type="url" required maxlength="1000" placeholder="https://example.com" disabled></label>
+        <div class="wide actions">
+          <button id="save-link" type="submit" disabled>Add link</button>
+          <button id="cancel-link" type="button" hidden>Cancel edit</button>
+        </div>
+      </form>
+    </section>
     <section class="admin-card" aria-labelledby="people-heading">
       <div class="section-header">
         <div><h2 id="people-heading">People</h2><p class="section-description">Add or manage directory entries.</p></div>

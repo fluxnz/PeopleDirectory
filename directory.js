@@ -135,6 +135,21 @@ async function showDirectory() {
     const title = typeof data.settings?.title === "string" && data.settings.title.trim()
       ? data.settings.title : directoryConfig.title;
     document.title = title;
+    const siteLinks = document.getElementById("site-links");
+    if (Array.isArray(data.settings?.links)) {
+      [...data.settings.links].reverse().forEach(item => {
+        if (!item || typeof item.name !== "string" || !item.name.trim() || typeof item.url !== "string") return;
+        const href = safeUrl(item.url);
+        if (!href) return;
+        const link = document.createElement("a");
+        link.textContent = item.name;
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        siteLinks.append(link);
+      });
+      siteLinks.hidden = !siteLinks.children.length;
+    }
     const logo = document.querySelector(".logo");
     logo.classList.toggle("invert-dark", data.settings?.invertLogo !== false);
     if (typeof data.settings?.logo === "string") {

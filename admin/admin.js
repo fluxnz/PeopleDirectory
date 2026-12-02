@@ -13,6 +13,11 @@ const logoFile = document.getElementById("logo-file");
 const logoPreview = document.getElementById("logo-preview");
 const invertedLogoPreview = document.getElementById("logo-preview-inverted");
 const invertLogo = document.getElementById("invert-logo");
+const linkForm = document.getElementById("link-form");
+const linkName = document.getElementById("link-name");
+const linkUrl = document.getElementById("link-url");
+const saveLink = document.getElementById("save-link");
+const cancelLink = document.getElementById("cancel-link");
 const importSection = document.getElementById("import-section");
 const csvFile = document.getElementById("csv-file");
 const csvMapping = document.getElementById("csv-mapping");
@@ -37,6 +42,7 @@ let photoVersion = 0;
 let busy = false;
 let logo;
 let logoVersion = 0;
+let editingLink = null;
 
 function message(text) {
   status.textContent = text;
@@ -48,6 +54,11 @@ async function readData() {
   const text = await response.text();
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed.people)) throw new Error("The data file does not contain a people list.");
+  if (parsed.settings?.links !== undefined &&
+      (!Array.isArray(parsed.settings.links) || parsed.settings.links.some(link =>
+        !link || typeof link.name !== "string" || typeof link.url !== "string"))) {
+    throw new Error("The data file contains an invalid site links list.");
+  }
   return { text, parsed };
 }
 
@@ -65,8 +76,81 @@ function setBusy(value) {
   invertLogo.disabled = value || !data;
   document.getElementById("remove-logo").disabled = value || !data;
   document.getElementById("default-logo").disabled = value || !data;
+  [linkName, linkUrl, saveLink, cancelLink].forEach(element => { element.disabled = value || !data; });
+  document.querySelectorAll("#site-links-list button").forEach(button => { button.disabled = value || !data; });
   document.querySelectorAll("#people button").forEach(button => { button.disabled = value; });
 }
+
+function resetLinkEditor() {
+  editingLink = null;
+  linkForm.reset();
+  saveLink.textContent = "Add link";
+  cancelLink.hidden = true;
+}
+
+function renderLinks() {
+  const body = document.getElementById("site-links-list");
+  body.replaceChildren();
+  (data.settings?.links || []).forEach((link, index) => {
+    const row = document.createElement("tr");
+    const name = document.createElement("td");
+    const url = document.createElement("td");
+    const actions = document.createElement("td");
+    name.textContent = link.name;
+    url.textContent = link.url;
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => {
+      editingLink = index;
+      linkName.value = link.name;
+      linkUrl.value = link.url;
+      saveLink.textContent = "Save link";
+      cancelLink.hidden = false;
+      linkName.focus();
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", async () => {
+      if (busy || !confirm(`Delete link ${link.name}?`)) return;
+      const links = data.settings.links.filter((_, i) => i !== index);
+      if (await saveData({ ...data, settings: { ...data.settings, links } }, false, "Link deleted.")) {
+        resetLinkEditor();
+        renderLinks();
+      }
+    });
+    actions.append(edit, remove);
+    row.append(name, url, actions);
+    body.append(row);
+  });
+  setBusy(busy);
+}
+
+cancelLink.addEventListener("click", resetLinkEditor);
+linkForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (busy || !data) return;
+  const name = linkName.value.trim();
+  const url = linkUrl.value.trim();
+  if (!name) {
+    message("Enter a link name.");
+    return;
+  }
+  try {
+    if (!["http:", "https:"].includes(new URL(url).protocol)) throw new Error("Unsupported protocol");
+  } catch {
+    message("Enter a valid HTTP or HTTPS link URL.");
+    return;
+  }
+  const links = [...(data.settings?.links || [])];
+  if (editingLink === null) links.push({ name, url });
+  else links[editingLink] = { name, url };
+  if (await saveData({ ...data, settings: { ...data.settings, links } }, false, "Link saved.")) {
+    resetLinkEditor();
+    renderLinks();
+  }
+});
 
 function showLogo() {
   const source = logo === undefined ? "../images/logo.png" : logo;
@@ -513,6 +597,7 @@ readData().then(result => {
   invertLogo.checked = data.settings?.invertLogo !== false;
   logo = data.settings?.logo;
   showLogo();
+  renderLinks();
   render();
 }).catch(error => {
   message(`Admin unavailable: ${error.message}`);

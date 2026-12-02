@@ -81,6 +81,10 @@ a:hover { text-decoration: underline; }
 .directory .sort-button { max-width: 100%; overflow-wrap: anywhere; }
 .directory #status { margin-left: 0; }
 .directory-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.header-controls { margin-left: auto; min-width: 0; }
+#site-links:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 0; margin-bottom: 8px; }
+#site-links a { overflow-wrap: anywhere; padding: 0 10px; }
+#site-links a + a { border-left: 1px solid var(--border); }
 #Filterline { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .admin-link { margin-right: 12px; }
 #Filterbutton {
@@ -132,6 +136,8 @@ a:hover { text-decoration: underline; }
 .settings-card .section-description { color: var(--text-color); font-weight: normal; }
 .admin-card form { margin-top: 20px; }
 .admin table { margin: 20px 0 0; width: 100%; box-shadow: none; }
+.admin .site-links-table { table-layout: fixed; }
+.admin .site-links-table td { overflow-wrap: anywhere; }
 .admin form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .admin label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .admin .checkbox-label { flex-direction: row; align-items: center; gap: 8px; font-weight: normal; }
@@ -164,6 +170,7 @@ a:hover { text-decoration: underline; }
   th, td { padding: 8px; }
   button { padding: 6px 12px; font-size: 12px; }
   .directory-header { flex-wrap: wrap; }
+  .header-controls { flex: 1 1 100%; }
   #Filterline { margin-left: auto; }
   .directory-layout { grid-template-columns: minmax(0, 1fr); }
   #Filterbutton { flex-direction: row; flex-wrap: wrap; }
