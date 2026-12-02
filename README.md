@@ -1,10 +1,10 @@
 # People Directory
 
 A shared directory served by Apache, with a single JSON file as its database.
-There is no PHP, SQL, Python, PowerShell, build process or separate application
+The web application needs no PHP, SQL, build process or separate application
 server. JavaScript runs in the browser; Apache handles authentication and
-WebDAV writes. The original PowerShell script is retained for reference and is
-not used by the new directory.
+WebDAV writes. The installer uses Bash, and its data maintenance actions
+require Python 3.
 
 The public page retains the original layout, department buttons, first/last
 name search, sortable columns, email links, photo thumbnail and enlarged
@@ -39,10 +39,10 @@ department (case-insensitive) are skipped, not updated. Invalid records prevent
 the entire import; the existing WebDAV lock and conflict check protect the save.
 
 Page settings, Administrator password and Site links are collapsed by default
-on the admin page. The Log out button
-returns to the public directory, but cannot clear browser-cached HTTP Basic
-credentials. Close all browser windows to ensure the administrator session is
-ended, especially on a shared device.
+on the admin page. The Log out button returns to the public directory, but
+cannot clear browser-cached HTTP Basic credentials. Closing all browser windows
+may be necessary to end the administrator session; browser behavior varies, so
+verify that credentials are no longer accepted, especially on shared devices.
 
 ## Ubuntu / Apache setup
 
@@ -62,17 +62,16 @@ username and a non-empty password. An update prompts to reset or add an account
 by default; choose no to keep existing passwords. The separate password action
 also adds or updates an account. Password input is hidden and must be confirmed.
 The admin page explains how to reset a password using this action; changing it
-requires server access and cannot be done from the browser. Keep `install.sh` in Unix (LF) line-ending
-format; Windows CRLF line endings
-prevent Bash from running it. If needed, convert it in Ubuntu with
+requires server access and cannot be done from the browser. Keep `install.sh`
+in Unix (LF) line-ending format; Windows CRLF line endings prevent Bash from
+running it. If needed, convert it in Ubuntu with
 `sed -i 's/\r$//' install.sh`.
 
 The installer creates or updates HTTP-to-HTTPS and HTTPS virtual hosts. Requests
 to the selected hostname on HTTP are permanently redirected to HTTPS. It prompts
 for a hostname, an existing TLS certificate/full chain and private key, a new
 self-signed certificate, or the previously generated People Directory
-certificate. For a new password file, it also prompts for an admin username and
-password. Arrange for DNS to point to the server. It installs Apache and
+certificate. Arrange for DNS to point to the server. It installs Apache and
 OpenSSL if needed, enables its required modules, and installs the directory at
 `https://hostname/`. Old `/people/` URLs redirect to their new root paths. It
 does not configure DNS or a firewall; allow
@@ -89,8 +88,8 @@ sure Apache reloads after renewal. Reserve the self-signed option and
 `localhost` for testing or controlled private use.
 
 Admin passwords set by the installer are hashed with bcrypt by Apache's
-`htpasswd` utility, not stored as
-plaintext. The password file is `/etc/apache2/people-directory.htpasswd`,
+`htpasswd` utility, not stored as plaintext. The password file is
+`/etc/apache2/people-directory.htpasswd`,
 outside the web root; the installer sets it to owner `root`, group `www-data`,
 and mode `640`, so it is readable by root and the Apache group but not everyone
 on the server. Keep the file protected: someone who obtains password hashes may
@@ -147,7 +146,8 @@ To update or repair, copy the new project files to Ubuntu, rerun the installer
 and select option 1. After confirmation it replaces the `people-directory` Apache site,
 including manual changes to that site's configuration, and reuses its hostname
 and certificate paths. It preserves existing `config.js`, logo and
-administrator accounts automatically; other application files are replaced.
+administrator accounts; the selected account's password changes if you choose
+to reset it. Other application files are replaced.
 It asks whether to preserve the directory data (the default) or replace it
 with the sample after typing `RESET`. The old data is backed up in
 `/var/lib/people-directory/` and must be kept secure. Stop admins editing during
@@ -274,8 +274,9 @@ HTTP, including through another virtual host or reverse proxy.
    `/admin/data/directory.json` is denied, and that anonymous writes to
    `/data/directory.json` fail. Check that `/people/` redirects to `/`.
 
-The data file is publicly readable by design. Do not store passwords or
-sensitive/private staff information in it. All authenticated admins can edit
+The data file is publicly readable by design, including entries hidden from the
+directory. Do not store passwords or sensitive/private staff information in
+it. All authenticated admins can edit
 all entries. Do not allow untrusted users write access to the data or lock
 directories, and do not expose these directories through any other alias or
 web server. WebDAV locks and a fresh-data comparison prevent two admins using
@@ -297,8 +298,8 @@ location for people without one. Supported field names are listed in that
 file. Admin page settings override the default title and logo. Name-link
 variants can point to the website or the photo. The manager is
 a plain text name, not a reference that automatically follows another
-person's name changes. An entry with location `Exclude` is hidden, as in the
-original script; the admin can also uncheck **Show in directory**.
+person's name changes. An entry with location `Exclude` is hidden; the admin
+can also uncheck **Show in directory**.
 
 Edit [style.css](style.css) for styling or [index.html](index.html) to add a
 custom heading. Apache serves the latest data directly, so no regeneration or
