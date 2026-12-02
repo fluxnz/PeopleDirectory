@@ -95,8 +95,8 @@ logoFile.addEventListener("change", async () => {
   const version = ++logoVersion;
   const file = logoFile.files[0];
   if (!file) return;
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 1024 * 1024) {
-    message("Choose a JPEG, PNG or WebP logo no larger than 1 MB.");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+    message("Choose a JPEG, PNG or WebP logo no larger than 3 MB.");
     logoFile.value = "";
     return;
   }

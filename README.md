@@ -13,7 +13,7 @@ layout and persistent dark mode. The admin page supports
 adding, editing, hiding and deleting people, and uploading or removing photos.
 Uploads are resized in the browser to fit 320 × 320 pixels and stored as JPEG
 inside the data file. Admins can also set the browser tab title and upload, remove or
-restore the default logo. Custom logos must be JPEG, PNG or WebP up to 1 MB.
+restore the default logo. Custom logos must be JPEG, PNG or WebP up to 3 MB.
 Side-by-side previews show the regular and inverted logo, and an admin can
 choose whether to invert it in dark mode. Existing directories default to
 inverting, as before. The browser tab title, logo and inversion choice are stored in
