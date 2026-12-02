@@ -683,7 +683,7 @@ if [[ -n "$site_backup" ]]; then
 fi
 
 echo
-echo "Installed: https://$hostname/people/"
+echo "Installed: https://$hostname/"
 echo "Ensure DNS points to this server, HTTPS port 443 is reachable, and HTTP port 80 is reachable for redirects."
 if [[ "$certificate_choice" == 2 ]]; then
     echo "The self-signed certificate must be trusted by clients before they can verify this server."

@@ -70,7 +70,8 @@ self-signed certificate, or the previously generated People Directory
 certificate. For a new password file, it also prompts for an admin username and
 password. Arrange for DNS to point to the server. It installs Apache and
 OpenSSL if needed, enables its required modules, and installs the directory at
-`https://hostname/people/`. It does not configure DNS or a firewall; allow
+`https://hostname/`. Old `/people/` URLs redirect to their new root paths. It
+does not configure DNS or a firewall; allow
 inbound port 80 for HTTP redirects and port 443 for HTTPS.
 
 For a real Ubuntu server, use a DNS hostname that resolves to the server and a
@@ -89,8 +90,8 @@ outside the web root; the installer sets it to owner `root`, group `www-data`,
 and mode `640`, so it is readable by root and the Apache group but not everyone
 on the server. Keep the file protected: someone who obtains password hashes may
 try to guess them offline. Use strong, unique passwords and separate accounts
-for each administrator. Apache requires authentication for `/people/admin/`
-and `/people/admin/data/`; all authenticated administrators can manage all
+for each administrator. Apache requires authentication for `/admin/`
+and `/admin/data/`; all authenticated administrators can manage all
 directory entries.
 
 HTTP Basic authentication does not encrypt credentials by itself. HTTPS
@@ -100,7 +101,7 @@ expose the admin paths over plain HTTP. The credential file is separate from
 the public directory JSON and is not included in application updates.
 
 For testing on Ubuntu under WSL, `localhost` with a self-signed certificate can
-be accessed from Windows at `https://localhost/people/`. This is a local test
+be accessed from Windows at `https://localhost/`. This is a local test
 setup, not the recommended configuration for an internet-facing server.
 
 The self-signed option creates a certificate for the entered hostname (or IPv4
@@ -226,8 +227,10 @@ HTTP, including through another virtual host or reverse proxy.
 
 3. Paste the contents of [apache.conf](apache.conf) inside the HTTPS
    `<VirtualHost>` serving this directory. The aliases and locations must not
-   be exposed by an HTTP virtual host. Do not place a broader alias for
-   `/people/` before these aliases. The `dav_fs` module's Ubuntu configuration
+   be exposed by an HTTP virtual host. This configuration serves the directory
+   at the root and is intended for a dedicated hostname; it redirects old
+   `/people/` URLs to the corresponding root paths. Do not place a broader
+   alias for `/` before these aliases. The `dav_fs` module's Ubuntu configuration
    normally supplies `DavLockDB`; ensure its lock database directory is
    writable by Apache and is not web-accessible. Ensure the existing server
    configuration does not override the access restrictions in this example.
@@ -251,12 +254,12 @@ HTTP, including through another virtual host or reverse proxy.
    sudo systemctl reload apache2
    ```
 
-4. Visit `https://your-server/people/`, then follow **Admin** and sign in.
+4. Visit `https://your-server/`, then follow **Admin** and sign in.
    Confirm that the public directory works, the admin URL prompts for
    credentials, and you can save an edit. Test in a private browser window to
-   confirm anonymous access to `/people/admin/` and
-   `/people/admin/data/directory.json` is denied, and that anonymous writes to
-   `/people/data/directory.json` fail.
+   confirm anonymous access to `/admin/` and
+   `/admin/data/directory.json` is denied, and that anonymous writes to
+   `/data/directory.json` fail. Check that `/people/` redirects to `/`.
 
 The data file is publicly readable by design. Do not store passwords or
 sensitive/private staff information in it. All authenticated admins can edit
