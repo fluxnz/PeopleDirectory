@@ -86,22 +86,35 @@ replace_data() {
 }
 
 set_admin_password() {
-    local admin
+    local admin=${1:-} password confirmation
     if ! command -v htpasswd >/dev/null; then
         echo "htpasswd is unavailable; install apache2-utils and retry." >&2
         exit 1
     fi
-    read -r -p "Administrator username: " admin
+    if [[ -z "$admin" ]]; then read -r -p "Administrator username: " admin; fi
     if [[ ! "$admin" =~ ^[a-zA-Z0-9][a-zA-Z0-9._@-]*$ ]]; then
         echo "Invalid administrator username." >&2
         exit 1
     fi
+    read -r -s -p "New administrator password: " password
+    echo
+    if [[ -z "$password" ]]; then
+        echo "Administrator password cannot be empty." >&2
+        return 1
+    fi
+    read -r -s -p "Confirm administrator password: " confirmation
+    echo
+    if [[ "$password" != "$confirmation" ]]; then
+        echo "Passwords do not match." >&2
+        return 1
+    fi
     if [[ -e "$password_file" ]]; then
-        htpasswd "$password_file" "$admin"
+        printf '%s\n' "$password" | htpasswd -i -B "$password_file" "$admin"
     else
         install -d -m 755 /etc/apache2
-        htpasswd -c "$password_file" "$admin"
+        printf '%s\n' "$password" | htpasswd -i -B -c "$password_file" "$admin"
     fi
+    unset password confirmation
     chown root:www-data "$password_file"
     chmod 640 "$password_file"
 }
@@ -122,6 +135,93 @@ read_site_value() {
             print value
         }
     ' "$site"
+}
+
+check_vhost_conflicts() {
+    local hostname=$1 vhosts
+    if ! vhosts=$(apache2ctl -S 2>&1); then
+        echo "Cannot inspect Apache virtual hosts; fix its configuration before continuing." >&2
+        printf '%s\n' "$vhosts" >&2
+        return 1
+    fi
+    printf '%s\n' "$vhosts" | LC_ALL=C awk -v hostname="$hostname" \
+        -v own_enabled="$enabled_site" -v own_available="$site" '
+        function config_path(value) {
+            sub(/^\(/, "", value)
+            sub(/\)$/, "", value)
+            sub(/:[0-9]+$/, "", value)
+            return value
+        }
+        function own(path) {
+            return path == own_enabled || path == own_available
+        }
+        function matches(pattern, value,    regex, i, c) {
+            pattern = tolower(pattern)
+            value = tolower(value)
+            regex = "^"
+            for (i = 1; i <= length(pattern); i++) {
+                c = substr(pattern, i, 1)
+                if (c == "*") regex = regex ".*"
+                else if (c == "?") regex = regex "."
+                else if (c == ".") regex = regex "\\."
+                else if (c ~ /[a-z0-9-]/) regex = regex c
+                else return 0
+            }
+            return value ~ (regex "$")
+        }
+        function check_name(name, path) {
+            if (!own(path) && matches(name, hostname)) {
+                printf "Hostname %s conflicts with Apache name or alias %s in %s (port %s).\n", hostname, name, path, port > "/dev/stderr"
+                failed = 1
+            }
+        }
+        function check_default(path,    prefix, filename) {
+            if (own(path)) return
+            prefix = "/etc/apache2/sites-enabled/"
+            if (index(path, prefix) != 1) {
+                printf "Cannot safely determine virtual host ordering for %s (port %s). Review Apache configuration before installing.\n", path, port > "/dev/stderr"
+                failed = 1
+                return
+            }
+            filename = substr(path, length(prefix) + 1)
+            if (filename == "" || index(filename, "/") || ("x" filename) > "xpeople-directory.conf") {
+                printf "Enabling People Directory could change the default virtual host on port %s (%s). Preserve the existing default before installing.\n", port, path > "/dev/stderr"
+                failed = 1
+            }
+        }
+        /^VirtualHost configuration:/ { saw_dump = 1; next }
+        $1 ~ /:[0-9]+$/ {
+            address = $1
+            sub(/^.*:/, "", address)
+            port = address
+            current_path = ""
+            if ((port == "80" || port == "443") && $2 != "is") {
+                current_path = config_path($3)
+                check_default(current_path)
+                check_name($2, current_path)
+            }
+            next
+        }
+        $1 == "default" && $2 == "server" && (port == "80" || port == "443") {
+            check_default(config_path($4))
+            next
+        }
+        $1 == "port" && ($2 == "80" || $2 == "443") && $3 == "namevhost" {
+            port = $2
+            current_path = config_path($5)
+            check_name($4, current_path)
+            next
+        }
+        $1 == "alias" && current_path != "" { check_name($2, current_path); next }
+        $1 == "wild" && $2 == "alias" && current_path != "" { check_name($3, current_path); next }
+        END {
+            if (!saw_dump) {
+                print "Cannot read Apache virtual host configuration; review it before installing." > "/dev/stderr"
+                exit 1
+            }
+            if (failed) exit 1
+        }
+    '
 }
 
 validate_tls_paths() {
@@ -492,10 +592,10 @@ esac
 fi
 update_admin=true
 if [[ -f "$password_file" ]]; then
-    read -r -p "Reset or add an administrator password? [y/N]: " answer
+    read -r -p "Reset or add an administrator password? [Y/n]: " answer
     case "$answer" in
-        ""|[Nn]|[Nn][Oo]) update_admin=false ;;
-        [Yy]|[Yy][Ee][Ss]) ;;
+        ""|[Yy]|[Yy][Ee][Ss]) ;;
+        [Nn]|[Nn][Oo]) update_admin=false ;;
         *) echo "Invalid choice." >&2; exit 1 ;;
     esac
 fi
@@ -505,6 +605,7 @@ if [[ "$update_admin" == true ]]; then
         echo "Invalid administrator username." >&2
         exit 1
     fi
+    echo "You will be prompted to enter and confirm the administrator password before setup completes."
 fi
 
 reset_data=false
@@ -544,6 +645,10 @@ if [[ "$automatic_update" == false ]]; then
     fi
 fi
 
+if command -v apache2ctl >/dev/null; then
+    check_vhost_conflicts "$hostname"
+fi
+
 missing=()
 packages=(apache2 apache2-utils openssl)
 for package in "${packages[@]}"; do
@@ -555,6 +660,7 @@ if ((${#missing[@]})); then
     apt-get update
     apt-get install -y "${missing[@]}"
 fi
+check_vhost_conflicts "$hostname"
 
 if [[ "$certificate_choice" == 2 ]]; then
     mkdir -m 700 "$tls_dir"
@@ -607,8 +713,7 @@ if [[ ! -e "$data_file" || "$reset_data" == true ]]; then
 fi
 
 if [[ "$update_admin" == true ]]; then
-    if [[ -e "$password_file" ]]; then htpasswd "$password_file" "$admin"
-    else htpasswd -c "$password_file" "$admin"; fi
+    set_admin_password "$admin"
 fi
 chown root:www-data "$password_file"
 chmod 640 "$password_file"

@@ -38,7 +38,8 @@ Existing people and earlier CSV rows matching first name, last name and
 department (case-insensitive) are skipped, not updated. Invalid records prevent
 the entire import; the existing WebDAV lock and conflict check protect the save.
 
-Page settings are collapsed by default on the admin page. The Log out button
+Page settings, Administrator password and Site links are collapsed by default
+on the admin page. The Log out button
 returns to the public directory, but cannot clear browser-cached HTTP Basic
 credentials. Close all browser windows to ensure the administrator session is
 ended, especially on a shared device.
@@ -56,9 +57,12 @@ sudo bash install.sh
 ```
 
 The menu offers install/update, backup, restore, wipe, password reset,
-certificate management and uninstall. First install sets an administrator
-password; an update offers to reset or add one. The separate password action
-also adds or updates an account. Keep `install.sh` in Unix (LF) line-ending
+certificate management and uninstall. First install prompts for an administrator
+username and a non-empty password. An update prompts to reset or add an account
+by default; choose no to keep existing passwords. The separate password action
+also adds or updates an account. Password input is hidden and must be confirmed.
+The admin page explains how to reset a password using this action; changing it
+requires server access and cannot be done from the browser. Keep `install.sh` in Unix (LF) line-ending
 format; Windows CRLF line endings
 prevent Bash from running it. If needed, convert it in Ubuntu with
 `sed -i 's/\r$//' install.sh`.
@@ -84,7 +88,8 @@ renew public certificates, so arrange certificate renewal separately and make
 sure Apache reloads after renewal. Reserve the self-signed option and
 `localhost` for testing or controlled private use.
 
-Admin passwords are hashed by Apache's `htpasswd` utility, not stored as
+Admin passwords set by the installer are hashed with bcrypt by Apache's
+`htpasswd` utility, not stored as
 plaintext. The password file is `/etc/apache2/people-directory.htpasswd`,
 outside the web root; the installer sets it to owner `root`, group `www-data`,
 and mode `640`, so it is readable by root and the Apache group but not everyone
@@ -170,8 +175,16 @@ whether to also delete directory data, installer-created backups, administrator
 credentials and the generated TLS certificate and key. Other files are left in
 place. Certificate files outside the generated TLS directory are not deleted.
 
-Use a hostname not already used by another HTTP or HTTPS virtual host. Inspect
-`sudo apache2ctl -S` for conflicts. If configuring or enabling the site fails,
+Use a hostname not already used by another HTTP or HTTPS virtual host. Before
+installing or updating, the installer checks enabled Apache virtual host names
+and aliases, including wildcard aliases. It stops if the hostname conflicts or
+if enabling the site could change an existing default virtual host on port 80
+or 443. Review `sudo apache2ctl -S` and resolve the conflict or ordering issue
+before retrying. Other sites' configuration files are not replaced. The checks
+are conservative: unusual include layouts may need manual review, and DNS,
+reverse proxies and external routing still require separate verification.
+
+If configuring or enabling the site fails,
 the installer attempts to restore its previous configuration and enabled
 state; application files, data changes, administrator account changes and
 installed packages are not rolled back. Follow the error message and inspect

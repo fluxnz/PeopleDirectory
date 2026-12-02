@@ -48,9 +48,17 @@
         <div class="wide"><button id="save-settings" type="submit" disabled>Save page settings</button></div>
       </form>
     </details>
-    <section class="admin-card" aria-labelledby="links-heading">
-      <h2 id="links-heading">Site links</h2>
-      <p class="section-description">Add links above the directory controls. New links appear to the left of existing links.</p>
+    <details class="admin-card settings-card">
+      <summary><span class="settings-heading">Administrator password</span></summary>
+      <p>To reset or add an administrator password, a server administrator must run
+        <code>sudo bash install.sh</code> on the Ubuntu server and select
+        <strong>Reset admin password</strong>. Passwords cannot be changed from this page.</p>
+    </details>
+    <details class="admin-card settings-card">
+      <summary>
+        <span><span class="settings-heading">Site links</span>
+          <span class="section-description">Add links above the directory controls. New links appear to the left of existing links.</span></span>
+      </summary>
       <div class="table-wrap">
         <table class="site-links-table">
           <thead><tr><th>Name</th><th>URL</th><th>Actions</th></tr></thead>
@@ -65,7 +73,7 @@
           <button id="cancel-link" type="button" hidden>Cancel edit</button>
         </div>
       </form>
-    </section>
+    </details>
     <section class="admin-card" aria-labelledby="people-heading">
       <div class="section-header">
         <div><h2 id="people-heading">People</h2><p class="section-description">Add or manage directory entries.</p></div>
