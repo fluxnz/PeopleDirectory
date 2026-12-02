@@ -22,6 +22,7 @@ A **Site links** section in admin lets administrators add, edit and delete
 named HTTP or HTTPS links. Links open in a new tab above the directory controls;
 new links appear to the left of existing ones. They are stored in the same data
 file and included in backups.
+A footer links to the PeopleDirectory GitHub repository.
 A sample person is included.
 The tracked `data/directory.json` is sample data required by the installer.
 Do not replace it with a live directory or commit real user information;

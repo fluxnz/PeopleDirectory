@@ -73,6 +73,9 @@ input, select, textarea {
 }
 a, a:link, a:visited { color: inherit; text-decoration: none; }
 a:hover { text-decoration: underline; }
+.directory-page { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; }
+.directory-footer { margin-top: auto; padding: 20px 0; text-align: center; }
+.directory-footer a { text-decoration: underline; }
 .directory-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; margin-top: 12px; }
 .directory { min-width: 0; }
 .directory table { width: 100%; table-layout: fixed; margin: 0 0 20px; }
