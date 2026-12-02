@@ -69,6 +69,22 @@ OpenSSL if needed, enables its required modules, and installs the directory at
 `https://hostname/people/`. It does not configure DNS or a firewall; allow
 inbound port 80 for HTTP redirects and port 443 for HTTPS.
 
+Admin passwords are hashed by Apache's `htpasswd` utility, not stored as
+plaintext. The password file is `/etc/apache2/people-directory.htpasswd`,
+outside the web root; the installer sets it to owner `root`, group `www-data`,
+and mode `640`, so it is readable by root and the Apache group but not everyone
+on the server. Keep the file protected: someone who obtains password hashes may
+try to guess them offline. Use strong, unique passwords and separate accounts
+for each administrator. Apache requires authentication for `/people/admin/`
+and `/people/admin/data/`; all authenticated administrators can manage all
+directory entries.
+
+HTTP Basic authentication does not encrypt credentials by itself. HTTPS
+protects them in transit, so only enter admin credentials after confirming the
+browser trusts the site's certificate. Do not ignore certificate warnings or
+expose the admin paths over plain HTTP. The credential file is separate from
+the public directory JSON and is not included in application updates.
+
 For testing on Ubuntu under WSL, `localhost` with a self-signed certificate can
 be accessed from Windows at `https://localhost/people/`. Apache normally
 listens on all interfaces, so check the network and firewall configuration
@@ -184,10 +200,14 @@ HTTP, including through another virtual host or reverse proxy.
    sudo htpasswd -c /etc/apache2/people-directory.htpasswd first-admin
    # For additional users, omit -c; using -c again replaces the file.
    sudo htpasswd /etc/apache2/people-directory.htpasswd another-admin
+   sudo chown root:www-data /etc/apache2/people-directory.htpasswd
+   sudo chmod 640 /etc/apache2/people-directory.htpasswd
    ```
 
-   Enter passwords interactively. Keep the password file outside all web
-   roots. Manage or remove accounts with `htpasswd`; see `man htpasswd`.
+   Enter passwords interactively; `htpasswd` stores password hashes, not
+   plaintext passwords. Keep the password file outside all web roots and limit
+   its permissions as shown. Manage or remove accounts with `htpasswd`; see
+   `man htpasswd`.
    Apache Basic credentials are cached by the browser, so closing the browser
    may be necessary to sign out.
 
