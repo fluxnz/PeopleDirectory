@@ -368,7 +368,7 @@ with open(sys.argv[3], "w", encoding="utf-8") as f:
         apache2ctl configtest
         if systemctl is-active --quiet apache2; then systemctl reload apache2; fi
         rm -f -- /opt/people-directory/{index.html,style.css,config.js,theme.js,directory.js} \
-            /opt/people-directory/admin/{index.html,admin.js} /opt/people-directory/images/{logo.png,timbre-logo.png}
+            /opt/people-directory/admin/{index.html,admin.js} /opt/people-directory/images/{logo.png,CompanyName-logo.png}
         for dir in /opt/people-directory/admin /opt/people-directory/images /opt/people-directory; do
             if [[ -d "$dir" ]] && ! rmdir -- "$dir"; then
                 echo "Left non-empty directory: $dir" >&2
@@ -585,11 +585,11 @@ install -m 644 "$source_dir"/admin/{index.html,admin.js} /opt/people-directory/a
 if [[ ! -e /opt/people-directory/config.js ]]; then
     install -m 644 "$source_dir/config.js" /opt/people-directory/config.js
 else
-    sed -i 's/^  title: "timbre employee directory",$/  title: "PeopleDirectory",/' /opt/people-directory/config.js
+    sed -i 's/^  title: "CompanyName employee directory",$/  title: "PeopleDirectory",/' /opt/people-directory/config.js
 fi
 if [[ ! -e /opt/people-directory/images/logo.png ]]; then
-    if [[ -f /opt/people-directory/images/timbre-logo.png ]]; then
-        install -m 644 /opt/people-directory/images/timbre-logo.png /opt/people-directory/images/logo.png
+    if [[ -f /opt/people-directory/images/CompanyName-logo.png ]]; then
+        install -m 644 /opt/people-directory/images/CompanyName-logo.png /opt/people-directory/images/logo.png
     elif [[ -f "$source_dir/images/logo.png" ]]; then
         install -m 644 "$source_dir/images/logo.png" /opt/people-directory/images/logo.png
     fi

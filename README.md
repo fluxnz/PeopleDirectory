@@ -144,9 +144,9 @@ with the sample after typing `RESET`. The old data is backed up in
 an update or reset; back up the data before maintenance. If the existing
 hostname or TLS paths cannot be read safely, it prompts for them instead. If
 the password file is missing, it asks for a new administrator account.
-On update, the former default title in `config.js` is changed to
-`PeopleDirectory`; other configured titles and titles saved by admins are
-preserved. An existing legacy default logo is copied to the new logo path.
+On update, the `CompanyName employee directory` title in `config.js` is changed
+to `PeopleDirectory`; other configured titles and titles saved by admins are
+preserved. An existing `CompanyName-logo.png` is copied to the new logo path.
 
 To change installation settings, run `sudo bash install.sh --reconfigure`
 and select option 1.
