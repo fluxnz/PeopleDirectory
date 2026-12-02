@@ -280,8 +280,8 @@ if [[ "$existing_site" == true && "$reconfigure" == false && -f "$site" ]]; then
     fi
 fi
 if [[ "$automatic_update" == false ]]; then
-echo "This creates or updates an HTTPS virtual host."
-echo "Choose a hostname that is not already used by another Apache HTTPS virtual host."
+echo "This creates or updates HTTP-to-HTTPS and HTTPS virtual hosts."
+echo "Choose a hostname that is not already used by another Apache virtual host."
 read -r -p "Directory hostname (e.g. people.example.com): " hostname
 if [[ ! "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]]; then
     echo "Invalid hostname." >&2
@@ -370,7 +370,7 @@ fi
 
 echo
 echo "This will install Apache if needed, enable modules, install files in /opt/people-directory,"
-echo "store data in /var/lib/people-directory, and enable the HTTPS site $site."
+echo "store data in /var/lib/people-directory, and enable the site $site."
 echo "Existing config.js and logo will be preserved; other application files will be replaced."
 if [[ "$reset_data" == true ]]; then
     echo "Existing directory data will be backed up and replaced with the sample."
@@ -497,6 +497,12 @@ trap cleanup EXIT
 
 site_changed=true
 {
+    printf '<VirtualHost *:80>\n'
+    printf '    ServerName %s\n' "$hostname"
+    printf '    Redirect permanent / https://%s/\n' "$hostname"
+    printf '    ErrorLog ${APACHE_LOG_DIR}/people-directory-error.log\n'
+    printf '    CustomLog ${APACHE_LOG_DIR}/people-directory-access.log combined\n'
+    printf '</VirtualHost>\n\n'
     printf '<VirtualHost *:443>\n'
     printf '    ServerName %s\n' "$hostname"
     printf '    SSLEngine on\n'
@@ -522,7 +528,7 @@ fi
 
 echo
 echo "Installed: https://$hostname/people/"
-echo "Ensure DNS points to this server and HTTPS port 443 is reachable."
+echo "Ensure DNS points to this server, HTTPS port 443 is reachable, and HTTP port 80 is reachable for redirects."
 if [[ "$certificate_choice" == 2 ]]; then
     echo "The self-signed certificate must be trusted by clients before they can verify this server."
     echo "Certificate: $certificate"

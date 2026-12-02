@@ -58,14 +58,15 @@ Keep `install.sh` in Unix (LF) line-ending format; Windows CRLF line endings
 prevent Bash from running it. If needed, convert it in Ubuntu with
 `sed -i 's/\r$//' install.sh`.
 
-The installer creates or updates an HTTPS virtual host. It prompts for a hostname,
-an existing TLS certificate/full chain and private key, a new self-signed
-certificate, or the previously generated People Directory certificate. For a
-new password file, it also prompts for an admin username and password.
-Arrange for DNS to point to
-the server. It installs Apache if needed, enables its required modules, and
-installs the directory at `https://hostname/people/`. It does not configure
-DNS, a firewall or an HTTP redirect.
+The installer creates or updates HTTP-to-HTTPS and HTTPS virtual hosts. Requests
+to the selected hostname on HTTP are permanently redirected to HTTPS. It prompts
+for a hostname, an existing TLS certificate/full chain and private key, a new
+self-signed certificate, or the previously generated People Directory
+certificate. For a new password file, it also prompts for an admin username and
+password. Arrange for DNS to point to the server. It installs Apache if needed,
+enables its required modules, and installs the directory at
+`https://hostname/people/`. It does not configure DNS or a firewall; allow
+inbound port 80 for HTTP redirects and port 443 for HTTPS.
 
 For testing on Ubuntu under WSL, `localhost` with a self-signed certificate can
 be accessed from Windows at `https://localhost/people/`. Apache normally
@@ -124,7 +125,7 @@ whether to also delete directory data, installer-created backups, administrator
 credentials and the generated TLS certificate and key. Other files are left in
 place. Certificate files outside the generated TLS directory are not deleted.
 
-Use a hostname not already used by another HTTPS virtual host. Inspect
+Use a hostname not already used by another HTTP or HTTPS virtual host. Inspect
 `sudo apache2ctl -S` for conflicts. If configuring or enabling the site fails,
 the installer attempts to restore its previous configuration and enabled
 state; application files, data changes, administrator account changes and
@@ -182,6 +183,20 @@ HTTP, including through another virtual host or reverse proxy.
    normally supplies `DavLockDB`; ensure its lock database directory is
    writable by Apache and is not web-accessible. Ensure the existing server
    configuration does not override the access restrictions in this example.
+
+   Configure a separate HTTP virtual host for the same hostname to redirect
+   requests to HTTPS. Replace `people.example.com` with the hostname used by
+   the HTTPS virtual host:
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName people.example.com
+       Redirect permanent / https://people.example.com/
+   </VirtualHost>
+   ```
+
+   Ensure Apache listens on port 80 and that the firewall allows it if clients
+   should receive the redirect.
 
    ```sh
    sudo apache2ctl configtest
